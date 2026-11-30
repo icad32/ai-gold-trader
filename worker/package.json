@@ -1,0 +1,7 @@
+{
+  "name": "ai-gold-trader-worker",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy" },
+  "devDependencies": { "wrangler": "4.160.0" }
+}

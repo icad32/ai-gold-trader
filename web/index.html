@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0b0d">
+  <meta name="description" content="Signal-only XAUUSD scanner: M1, M5, M15 BUY / SELL / WAIT signals with entry, stop loss and take profit.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Gold Trader">
+  <title>AI Gold Trader</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon-192.png" alt="" width="28" height="28">
+      <div>
+        <h1>AI Gold Trader</h1>
+        <p class="sub">XAUUSD signal scanner</p>
+      </div>
+    </div>
+    <span id="status-pill" class="pill pill-muted" role="status">Not connected</span>
+  </header>
+
+  <main>
+    <!-- SCANNER -->
+    <section id="view-scanner" class="view" data-view="scanner">
+      <div id="setup-card" class="card setup" hidden>
+        <h2>Connect real market data</h2>
+        <p>The app shows no prices until it is connected to a real XAU/USD data source. Open <b>Settings</b> and enter your server URL or a free Twelve Data API key.</p>
+        <button class="btn btn-gold" data-goto="settings">Open Settings</button>
+      </div>
+
+      <div class="card price-card">
+        <div class="price-row">
+          <div>
+            <div class="label">XAU/USD · last closed M1 candle</div>
+            <div id="price" class="price">--</div>
+          </div>
+          <div class="bias">
+            <div class="label">Overall bias</div>
+            <div id="overall" class="bias-val">--</div>
+          </div>
+        </div>
+        <div id="data-line" class="data-line">Data source: not connected</div>
+        <div id="data-warning" class="warn" hidden></div>
+        <div class="row-actions">
+          <button id="refresh-btn" class="btn btn-ghost" type="button">Refresh</button>
+          <span id="next-refresh" class="muted small"></span>
+        </div>
+      </div>
+
+      <div id="signal-cards" class="cards"></div>
+
+      <p class="disclaimer">SIGNAL ONLY. This app never places trades and never connects to your broker or MT5 account. Signals are not proven profitable — check the Backtest tab. Not financial advice.</p>
+    </section>
+
+    <!-- HISTORY / DASHBOARD -->
+    <section id="view-history" class="view" data-view="history" hidden>
+      <div class="card">
+        <h2>Dashboard</h2>
+        <div id="dash" class="stats-grid"></div>
+        <p class="muted small">Outcomes are tracked from real candles after each signal: TP or SL hit first, or expired after 30 bars. When SL and TP are inside the same candle, SL is assumed. Includes the spread cost.</p>
+      </div>
+      <div class="card">
+        <div class="row-between">
+          <h2>Signal history</h2>
+          <select id="hist-filter" aria-label="Filter history">
+            <option value="all">All</option><option value="M1">M1</option><option value="M5">M5</option><option value="M15">M15</option>
+          </select>
+        </div>
+        <ul id="history-list" class="history"></ul>
+      </div>
+    </section>
+
+    <!-- BACKTEST -->
+    <section id="view-backtest" class="view" data-view="backtest" hidden>
+      <div class="card">
+        <h2>Backtest the live rules</h2>
+        <p class="muted">Runs the exact scanner rules on the last ~5,000 real M1 candles (about 3-4 trading days) with your spread cost. This sample is small: treat any result as a first look, not proof. For years of data, run <code>npm run backtest</code> on an MT5 export (see README).</p>
+        <button id="bt-run" class="btn btn-gold" type="button">Run backtest</button>
+        <div id="bt-out"></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="view-settings" class="view" data-view="settings" hidden>
+      <form id="settings-form" class="card" autocomplete="off">
+        <h2>Data connection</h2>
+        <fieldset class="seg">
+          <label><input type="radio" name="mode" value="server"> Server (push alerts)</label>
+          <label><input type="radio" name="mode" value="direct"> Direct (app open only)</label>
+        </fieldset>
+        <div data-mode="server">
+          <label>Server URL <input name="serverUrl" type="url" placeholder="https://ai-gold-trader.YOURNAME.workers.dev" inputmode="url"></label>
+          <label>Access code (if you set one) <input name="accessCode" type="password"></label>
+          <p class="muted small">Your Cloudflare Worker scans every 2 minutes, even when the app is closed, and sends push notifications.</p>
+        </div>
+        <div data-mode="direct">
+          <label>Twelve Data API key <input name="apiKey" type="password" placeholder="free key from twelvedata.com"></label>
+          <p class="muted small">Scans only while the app is open (every 2 min, 1 free credit each). Alerts only while open. The key stays on this device.</p>
+        </div>
+
+        <h2>Strategy</h2>
+        <div class="grid3">
+          <label>Min confidence % <input name="minConfidence" type="number" min="40" max="95" step="5"></label>
+          <label>Reward : risk <input name="rewardRisk" type="number" min="1" max="5" step="0.5"></label>
+          <label>Spread $/oz <input name="spread" type="number" min="0" max="2" step="0.05"></label>
+        </div>
+        <p class="muted small">Used in Direct mode and in backtests. In Server mode the server's settings apply (shown on the Scanner cards).</p>
+        <button class="btn btn-gold" type="submit">Save</button>
+        <span id="save-msg" class="muted small" role="status"></span>
+      </form>
+
+      <div class="card">
+        <h2>Notifications</h2>
+        <p id="notif-status" class="muted"></p>
+        <div id="ios-hint" class="warn" hidden>On iPhone, notifications only work after you add this app to your Home Screen: tap <b>Share</b> → <b>Add to Home Screen</b>, then open it from the Home Screen icon. Requires iOS 16.4 or later.</div>
+        <div class="row-actions">
+          <button id="notif-enable" class="btn btn-gold" type="button">Enable notifications</button>
+          <button id="notif-test" class="btn btn-ghost" type="button">Send test</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Data &amp; privacy</h2>
+        <p class="muted small">Prices come only from Twelve Data's XAU/USD 1-minute feed. When the feed fails or is late, the app says so and never shows made-up prices. No broker, MT5 or trading-account login is ever requested.</p>
+        <button id="clear-history" class="btn btn-ghost" type="button">Clear signal history</button>
+      </div>
+      <p class="muted small center">AI Gold Trader v<span id="version"></span></p>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="Main">
+    <button data-goto="scanner" class="active"><svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 4 7-9"/><path d="M3 21h18"/></svg>Scanner</button>
+    <button data-goto="history"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>History</button>
+    <button data-goto="backtest"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Backtest</button>
+    <button data-goto="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Settings</button>
+  </nav>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

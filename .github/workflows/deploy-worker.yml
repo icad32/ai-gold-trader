@@ -1,0 +1,67 @@
+name: Deploy notification server (Cloudflare Worker)
+
+# Run manually: GitHub > Actions > "Deploy notification server" > Run workflow.
+# Needs repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, TWELVEDATA_API_KEY
+# Optional secret: ACCESS_CODE (a PIN the app must send to read signals).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+      ACCESS_CODE: ${{ secrets.ACCESS_CODE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check required secrets
+        run: |
+          missing=0
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID TWELVEDATA_API_KEY; do
+            if [ -z "${!v}" ]; then echo "::error::Missing repository secret $v (Settings > Secrets and variables > Actions)"; missing=1; fi
+          done
+          exit $missing
+
+      - name: Run tests
+        run: npm ci && npm test
+
+      - name: Find or create the KV storage namespace
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          id=$(curl -fsS -H "$auth" "$api?per_page=100" | jq -r '.result[] | select(.title=="ai-gold-trader-store") | .id')
+          if [ -z "$id" ]; then
+            id=$(curl -fsS -X POST -H "$auth" -H "Content-Type: application/json" --data '{"title":"ai-gold-trader-store"}' "$api" | jq -r '.result.id')
+          fi
+          [ -n "$id" ] && [ "$id" != "null" ] || { echo "::error::Could not create KV namespace. Check the API token has Workers KV Storage: Edit."; exit 1; }
+          sed -i "s/__KV_NAMESPACE_ID__/$id/" worker/wrangler.toml
+          echo "KV namespace: $id"
+
+      - name: Deploy worker
+        working-directory: worker
+        run: |
+          npm ci
+          npx wrangler deploy | tee deploy.log
+
+      - name: Store secrets in the worker
+        working-directory: worker
+        run: |
+          printf '%s' "$TWELVEDATA_API_KEY" | npx wrangler secret put TWELVEDATA_API_KEY
+          if [ -n "$ACCESS_CODE" ]; then printf '%s' "$ACCESS_CODE" | npx wrangler secret put ACCESS_CODE; fi
+
+      - name: Show server URL
+        working-directory: worker
+        run: |
+          url=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          echo "## Server URL: $url" >> "$GITHUB_STEP_SUMMARY"
+          echo "Paste this URL into the app: Settings > Server URL" >> "$GITHUB_STEP_SUMMARY"
+          sleep 5; curl -fsS "$url/api/health" | tee -a "$GITHUB_STEP_SUMMARY"

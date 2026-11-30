@@ -1,0 +1,23 @@
+# Cloudflare Worker for AI Gold Trader (free plan is enough).
+name = "ai-gold-trader"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+# Scan every 2 minutes. Twelve Data free plan = 800 credits/day; each scan uses 1 credit,
+# and scans are skipped while the gold market is closed (about 690 credits per trading day).
+[triggers]
+crons = ["*/2 * * * *"]
+
+# __KV_NAMESPACE_ID__ is filled in by .github/workflows/deploy-worker.yml
+[[kv_namespaces]]
+binding = "STORE"
+id = "__KV_NAMESPACE_ID__"
+
+[vars]
+ALLOWED_ORIGIN = "https://icad32.github.io"
+MIN_CONFIDENCE = "65"
+REWARD_RISK = "2"
+SPREAD = "0.30"
+# Candles loaded per scan (1500-5000). Lower it only if Cloudflare reports "Exceeded CPU time limit".
+BARS = "5000"

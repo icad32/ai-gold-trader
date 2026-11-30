@@ -1,0 +1,14 @@
+{
+  "name": "ai-gold-trader",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AI Gold Trader: signal-only XAUUSD scanner PWA with push notifications",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "e2e": "node tests/e2e/run-e2e.mjs",
+    "serve": "node tools/serve.mjs web 8080",
+    "backtest": "node tools/backtest-csv.mjs"
+  },
+  "devDependencies": { "http_ece": "1.2.0" }
+}

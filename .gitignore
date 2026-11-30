@@ -1,0 +1,6 @@
+node_modules/
+worker/node_modules/
+worker/.wrangler/
+tests/e2e/screenshots/
+.DS_Store
+*.csv
